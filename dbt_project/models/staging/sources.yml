@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: "Camada Bronze imutavel extraida das APIs oficiais BCB SGS e IBGE SIDRA."
+    tables:
+      - name: indicator_catalog
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/indicator_catalog.parquet')"
+      - name: bcb_series
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/bcb_series.parquet')"
+      - name: ibge_ufs
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/ibge_ufs.parquet')"
+      - name: ibge_populacao_uf
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/ibge_populacao_uf.parquet')"
+      - name: ibge_ipca_rm
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/ibge_ipca_rm.parquet')"
+      - name: ibge_ipca_br_grupos
+        meta:
+          external_location: "read_parquet('{{ env_var(\"DBT_DATA_DIR\", \"../data\") }}/bronze/ibge_ipca_br_grupos.parquet')"

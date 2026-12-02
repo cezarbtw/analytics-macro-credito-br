@@ -1,0 +1,9 @@
+brasil_macro_credito:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DBT_DATA_DIR', '../data') }}/lakehouse.duckdb"
+      threads: 4
+      extensions:
+        - parquet

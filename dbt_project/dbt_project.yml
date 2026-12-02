@@ -1,0 +1,28 @@
+name: "brasil_macro_credito"
+version: "0.1.0"
+config-version: 2
+
+profile: "brasil_macro_credito"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  brasil_macro_credito:
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: gold
+      +materialized: table

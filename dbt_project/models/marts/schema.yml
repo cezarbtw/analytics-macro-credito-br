@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: dim_calendar
+    description: "Dimensao de calendario mensal do Lakehouse."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - unique
+          - not_null
+      - name: competence_month
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_region
+    description: "Dimensao geografica das 27 UFs, Macrorregioes, Populacao IBGE e Regioes Metropolitanas."
+    columns:
+      - name: uf_code
+        data_tests:
+          - unique
+          - not_null
+      - name: uf_sigla
+        data_tests:
+          - unique
+          - not_null
+      - name: latest_population
+        data_tests:
+          - not_null
+
+  - name: dim_indicator
+    description: "Dicionario de indicadores oficiais BCB SGS e IBGE SIDRA."
+    columns:
+      - name: indicator_key
+        data_tests:
+          - unique
+          - not_null
+      - name: indicator_code
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_macro_credit_monthly
+    description: "Tabela fato mensal com Selic, IPCA 12m, juro real, cambio, carteira de credito e inadimplencia."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_calendar')
+              field: calendar_key
+      - name: competence_month
+        data_tests:
+          - unique
+          - not_null
+      - name: regime_monetario
+        data_tests:
+          - accepted_values:
+              values: ["Aperto (>12%)", "Moderado (8%-12%)", "Estimulo (<=8%)"]
+
+  - name: fct_regional_inflation_monthly
+    description: "Tabela fato mensal de inflacao regional por Regiao Metropolitana e grupo de consumo."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_calendar')
+              field: calendar_key
+      - name: uf_code
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_region')
+              field: uf_code
+      - name: ipca_mensal_pct
+        data_tests:
+          - not_null
+
+  - name: fct_ipca_grupos_brasil_monthly
+    description: "Tabela fato mensal de inflacao nacional segmentada por grupos de consumo IBGE."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_calendar')
+              field: calendar_key
+      - name: category_code
+        data_tests:
+          - not_null

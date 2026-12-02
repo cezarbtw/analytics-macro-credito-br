@@ -1,0 +1,104 @@
+{
+  "extracted_at_utc": "2026-12-01T17:14:48.837796+00:00",
+  "start_date_br": "01/01/2018",
+  "files": {
+    "indicator_catalog.parquet": {
+      "rows": 12,
+      "columns": [
+        "indicator_id",
+        "indicator_code",
+        "indicator_name",
+        "category",
+        "unit",
+        "frequency",
+        "source_system",
+        "description"
+      ],
+      "sha256": "77509d1f45346c81885f5e7f28187b5319ed6b2fd6fa72e6870851d02d85aa32"
+    },
+    "bcb_series.parquet": {
+      "rows": 6350,
+      "columns": [
+        "series_id",
+        "series_code",
+        "raw_date",
+        "raw_value",
+        "source_url",
+        "extracted_at_utc"
+      ],
+      "sha256": "0fb9c6a3376109bd250324bdc7e80f588a8dd71677fae7e70d032e1b52c27c78"
+    },
+    "ibge_ufs.parquet": {
+      "rows": 27,
+      "columns": [
+        "uf_code",
+        "uf_sigla",
+        "uf_name",
+        "region_code",
+        "region_sigla",
+        "region_name"
+      ],
+      "sha256": "5d8fa9772ef54e96328f65ca697dedec492b8107b582b0242a1a06082ae20aaf"
+    },
+    "ibge_populacao_uf.parquet": {
+      "rows": 162,
+      "columns": [
+        "dataset",
+        "territorial_level_code",
+        "territorial_level_name",
+        "unit_code",
+        "unit_name",
+        "territory_code",
+        "territory_name",
+        "variable_code",
+        "variable_name",
+        "period_code",
+        "period_label",
+        "category_code",
+        "category_name",
+        "raw_value"
+      ],
+      "sha256": "4d37399351187d08bdbb60069f77a5c5a3fdfb4d5f6c10796330169ccf756e9a"
+    },
+    "ibge_ipca_rm.parquet": {
+      "rows": 2400,
+      "columns": [
+        "dataset",
+        "territorial_level_code",
+        "territorial_level_name",
+        "unit_code",
+        "unit_name",
+        "territory_code",
+        "territory_name",
+        "variable_code",
+        "variable_name",
+        "period_code",
+        "period_label",
+        "category_code",
+        "category_name",
+        "raw_value"
+      ],
+      "sha256": "7fa459712a19bea6c8b3fbabf6176ae2a2a9d213750593b8fb8371138603736a"
+    },
+    "ibge_ipca_br_grupos.parquet": {
+      "rows": 600,
+      "columns": [
+        "dataset",
+        "territorial_level_code",
+        "territorial_level_name",
+        "unit_code",
+        "unit_name",
+        "territory_code",
+        "territory_name",
+        "variable_code",
+        "variable_name",
+        "period_code",
+        "period_label",
+        "category_code",
+        "category_name",
+        "raw_value"
+      ],
+      "sha256": "af82f4492fc0fcf1ed11d60a791cdf7f6086e7fb31f0ef519a941c02a22873f1"
+    }
+  }
+}

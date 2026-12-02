@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: stg_indicator_catalog
+    description: "Catalogo higienizado de indicadores BCB SGS e IBGE SIDRA."
+    columns:
+      - name: indicator_id
+        data_tests:
+          - unique
+          - not_null
+      - name: indicator_code
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_bcb_monthly
+    description: "Series do Banco Central consolidadas em granularidade mensal (media e fechamento)."
+    columns:
+      - name: competence_month
+        data_tests:
+          - not_null
+      - name: series_id
+        data_tests:
+          - not_null
+      - name: monthly_eom_value
+        data_tests:
+          - not_null
+
+  - name: stg_ibge_ufs
+    description: "27 Unidades da Federacao e Macrorregioes do IBGE."
+    columns:
+      - name: uf_code
+        data_tests:
+          - unique
+          - not_null
+      - name: uf_sigla
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_ibge_populacao_uf
+    description: "Populacao residente estimada por UF e ano."
+    columns:
+      - name: reference_year
+        data_tests:
+          - not_null
+      - name: uf_code
+        data_tests:
+          - not_null
+      - name: population_estimated
+        data_tests:
+          - not_null
+
+  - name: stg_ibge_ipca_rm
+    description: "IPCA mensal desagregado por Regiao Metropolitana e grupo de consumo."
+    columns:
+      - name: competence_month
+        data_tests:
+          - not_null
+      - name: rm_code
+        data_tests:
+          - not_null
+      - name: category_code
+        data_tests:
+          - not_null
+      - name: ipca_mensal_pct
+        data_tests:
+          - not_null
+
+  - name: stg_ibge_ipca_br_grupos
+    description: "IPCA mensal nacional por grupo de consumo."
+    columns:
+      - name: competence_month
+        data_tests:
+          - not_null
+      - name: category_code
+        data_tests:
+          - not_null
+      - name: ipca_brasil_mensal_pct
+        data_tests:
+          - not_null

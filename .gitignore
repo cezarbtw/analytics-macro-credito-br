@@ -1,0 +1,20 @@
+# Ambientes Python e caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# DuckDB & arquivos temporários locais (reconstruídos via `python -m src.run_pipeline --offline`)
+*.duckdb
+*.duckdb.wal
+*.tmp
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+
+# Logs e sistema
+.DS_Store
+Thumbs.db
+*.log
