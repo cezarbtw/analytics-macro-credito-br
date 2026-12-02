@@ -90,3 +90,41 @@ models:
       - name: category_code
         data_tests:
           - not_null
+
+  - name: mart_monetary_regime_cycles
+    description: "Episodios continuos (Gaps and Islands) de regime monetario consolidando duracao, Selic de entrada/saida, IPCA acumulado e pico de inadimplencia PF."
+    columns:
+      - name: cycle_id
+        description: "Identificador sequencial cronologico do episodio monetario."
+        data_tests:
+          - unique
+          - not_null
+      - name: regime_monetario
+        description: "Regime monetario vigente ao longo do episodio."
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ["Aperto (>12%)", "Moderado (8%-12%)", "Estimulo (<=8%)"]
+      - name: start_month
+        data_tests:
+          - unique
+          - not_null
+      - name: end_month
+        data_tests:
+          - unique
+          - not_null
+      - name: duration_months
+        data_tests:
+          - not_null
+      - name: selic_start_pct
+        data_tests:
+          - not_null
+      - name: selic_end_pct
+        data_tests:
+          - not_null
+      - name: ipca_cycle_accum_pct
+        data_tests:
+          - not_null
+      - name: inadimplencia_pf_peak_pct
+        data_tests:
+          - not_null

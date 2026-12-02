@@ -18,6 +18,7 @@ GOLD_TABLES = (
     "fct_macro_credit_monthly",
     "fct_regional_inflation_monthly",
     "fct_ipca_grupos_brasil_monthly",
+    "mart_monetary_regime_cycles",
 )
 
 

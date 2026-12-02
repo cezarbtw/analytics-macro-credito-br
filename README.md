@@ -28,7 +28,7 @@ flowchart LR
     Bronze --> Silver["dbt Silver Views\n(stg_bcb_monthly, stg_ibge_*)"]
     Silver --> Inter["dbt Intermediate\n(Lags, IPCA 12M, Juro Real Ex-Post)"]
     Inter --> Gold["dbt Gold Star Schema\n(DuckDB + data/gold/*.parquet)"]
-    Gold --> QA["Qualidade Automatizada\n(52 dbt data_tests + pytest)"]
+    Gold --> QA["Qualidade Automatizada\n(66 dbt data_tests + pytest)"]
     Gold --> BI["Consumo Analitico\n(Notebook Jupyter, PNG/Plotly, Power BI DAX)"]
 ```
 
@@ -83,18 +83,20 @@ flowchart LR
 | `fct_macro_credit_monthly` | Fato | `calendar_key` (`106` meses) | Selic, IPCA 12M, juro real, dólar PTAX, saldo/YoY de crédito, inadimplência, endividamento e *lags* (`3/6/9/12m`). |
 | `fct_regional_inflation_monthly` | Fato | `(calendar_key, rm_code, category_code)` (`2.400` linhas) | IPCA mensal e 12M das 10 RMs, *spread* frente ao Brasil, volatilidade 12M e ranking mensal. |
 | `fct_ipca_grupos_brasil_monthly` | Fato | `(calendar_key, category_code)` (`600` linhas) | Decomposição nacional mensal e 12M pelos 10 grupos/geral do IPCA IBGE. |
+| `mart_monetary_regime_cycles` | Mart (*Gaps & Islands*) | `cycle_id` (`5` ciclos) | Episódios contínuos de regime monetário (duração, Selic inicial/final/pico, IPCA acumulado e pico de inadimplência PF). |
 
 ---
 
 ## Qualidade de Dados e Testes
 
-- **52 `data_tests` no `dbt build` (0 erros, 0 warnings):**
+- **66 `data_tests` no `dbt build` (0 erros, 0 warnings):**
   - Genéricos: `unique`, `not_null`, integridade referencial (`relationships`) entre fatos e dimensões, `accepted_values` em `regime_monetario`.
   - Singulares SQL ([dbt_project/tests/](dbt_project/tests/)):
     - `assert_no_calendar_gaps.sql`: garante série mensal contínua sem lacunas.
     - `assert_credit_balance_reconciliation.sql`: reconcilia `Saldo Total == Saldo PJ + Saldo PF`.
     - `assert_delinquency_bounds.sql`: valida limites plausíveis de inadimplência e endividamento.
     - `assert_regional_ipca_10_rms.sql`: valida cobertura simultânea das 10 RMs em cada mês/categoria.
+    - `assert_regime_cycles_reconcile.sql`: valida soma exata das durações (`106` meses), continuidade e não sobreposição dos ciclos.
 - **Suíte `pytest` + `ruff`:** cobertura dos extratores SIDRA/BCB, integridade no DuckDB e geração dos gráficos/relatório.
 
 ---

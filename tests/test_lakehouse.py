@@ -71,3 +71,23 @@ def test_cross_lag_and_chart_generation(tmp_path) -> None:
     for out_path in outputs.values():
         assert out_path.exists()
         assert out_path.stat().st_size > 1000
+
+
+def test_monetary_regime_cycles_gaps_and_islands() -> None:
+    con = duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    try:
+        cycles = con.execute(
+            "SELECT * FROM gold.mart_monetary_regime_cycles ORDER BY cycle_id"
+        ).fetchdf()
+        fact_count = con.execute(
+            "SELECT COUNT(*) FROM gold.fct_macro_credit_monthly"
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+    assert len(cycles) >= 3
+    assert int(cycles["duration_months"].sum()) == int(fact_count)
+    assert cycles["cycle_id"].tolist() == list(range(1, len(cycles) + 1))
+    assert int(cycles["is_current_cycle"].sum()) == 1
+    assert (cycles["start_month"] <= cycles["end_month"]).all()
+    assert cycles["inadimplencia_pf_peak_pct"].notna().all()
