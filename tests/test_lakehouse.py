@@ -3,7 +3,7 @@ import shutil
 import duckdb
 import pandas as pd
 
-from src.config import BRONZE_DIR, DUCKDB_PATH, GOLD_DIR
+from src.config import BRONZE_DIR, DUCKDB_PATH, GOLD_DIR, PROJECT_ROOT
 from src.generate_analytics import compute_cross_lag_table, run_charts
 from src.run_pipeline import GOLD_TABLES, run_dbt_build
 
@@ -191,3 +191,21 @@ def test_incremental_idempotency_and_scd2_snapshot(tmp_path) -> None:
     assert snap_active == 12
     assert asof_rows == 600
     assert asof_bad == 0
+
+
+def test_sql_showcase_queries_execute_cleanly(monkeypatch) -> None:
+    sql_path = PROJECT_ROOT / "docs" / "sql" / "analises_avancadas.sql"
+    assert sql_path.exists()
+
+    raw_sql = sql_path.read_text(encoding="utf-8")
+    statements = [stmt.strip() for stmt in raw_sql.split(";") if stmt.strip()]
+    assert len(statements) == 7
+
+    monkeypatch.chdir(PROJECT_ROOT)
+    con = duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    try:
+        for idx, stmt in enumerate(statements, start=1):
+            rows = con.execute(stmt).fetchall()
+            assert len(rows) > 0, f"Query {idx} da vitrine SQL retornou vazio"
+    finally:
+        con.close()

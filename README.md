@@ -67,6 +67,7 @@ flowchart LR
 ### 4. Expansão de Crédito PF vs PJ (YoY) e Comparativo por Regime
 ![Crescimento de Credito e Regimes](docs/charts/04_pressao_grupos_credito.png)
 
+- **Vitrine SQL avançada (executável no DuckDB):** [docs/sql/analises_avancadas.sql](docs/sql/analises_avancadas.sql) *(7 consultas cobrindo Gaps & Islands, OLS/Spearman, GROUPING SETS, Z-Score 24M, ASOF JOIN e `EXPLAIN ANALYZE`)*
 - **Relatório interativo Plotly:** [docs/relatorio_interativo.html](docs/relatorio_interativo.html) *(baixe/abra localmente no navegador para interação completa)*
 - **Notebook executado completo:** [notebooks/01_analise_macro_credito_br.ipynb](notebooks/01_analise_macro_credito_br.ipynb)
 - **Modelagem Power BI & Medidas DAX:** [docs/powerbi/guia_dax_star_schema.md](docs/powerbi/guia_dax_star_schema.md)
@@ -100,8 +101,20 @@ flowchart LR
 | **[#2 — OLS, Lags & Z-Score](https://github.com/cezarbtw/analytics-macro-credito-br/issues/2)** | Concluída ([PR #8](https://github.com/cezarbtw/analytics-macro-credito-br/pull/8)) | `mart_monetary_transmission_sql` (`GENERATE_SERIES(0, 18)`, `CORR`, `REGR_SLOPE`, `REGR_R2`, `QUALIFY`, Spearman por postos médios) e `mart_macro_anomalies_sql` (`18` choques via Z-score móvel 24M). |
 | **[#3 — Rollup Hierárquico & Quartis](https://github.com/cezarbtw/analytics-macro-credito-br/issues/3)** | Concluída ([PR #9](https://github.com/cezarbtw/analytics-macro-credito-br/pull/9)) | `mart_inflation_hierarchy_rollup` (`GROUPING SETS` + `GROUPING()` em 4 níveis, destacando Sudeste `28,65%` vs Sul `23,72%` no Índice Geral) e quartis `NTILE(4)` / `PERCENT_RANK()` em RMs e meses. |
 | **[#4 — Incremental & SCD Tipo 2](https://github.com/cezarbtw/analytics-macro-credito-br/issues/4)** | Concluída ([PR #10](https://github.com/cezarbtw/analytics-macro-credito-br/pull/10)) | `fct_macro_credit_monthly` incremental (`delete+insert` com *lookback* de 3 meses), `dbt snapshot` SCD Tipo 2 (`snap_indicator_catalog`) e DuckDB `ASOF JOIN` (`mart_regime_scd2_asof_sql`). |
-| **[#5 — Macro Jinja SQL DRY](https://github.com/cezarbtw/analytics-macro-credito-br/issues/5)** | Concluída | Macro `compound_rolling_pct` em `dbt_project/macros/compound_rolling_pct.sql` consumida nos modelos `intermediate` com paridade numérica exata (`assert_frame_equal`). |
-| **[#6 — Vitrine SQL & EXPLAIN ANALYZE](https://github.com/cezarbtw/analytics-macro-credito-br/issues/6)** | Aberta | Queries comentadas em `docs/sql/` + comparativo de plano de execução no DuckDB. |
+| **[#5 — Macro Jinja SQL DRY](https://github.com/cezarbtw/analytics-macro-credito-br/issues/5)** | Concluída ([PR #11](https://github.com/cezarbtw/analytics-macro-credito-br/pull/11)) | Macro `compound_rolling_pct` em `dbt_project/macros/compound_rolling_pct.sql` consumida nos modelos `intermediate` com paridade numérica exata (`assert_frame_equal`). |
+| **[#6 — Vitrine SQL & EXPLAIN ANALYZE](https://github.com/cezarbtw/analytics-macro-credito-br/issues/6)** | Concluída | Vitrine executável em [docs/sql/analises_avancadas.sql](docs/sql/analises_avancadas.sql) (`7` queries testadas em `pytest`) + comparativo `EXPLAIN ANALYZE` no DuckDB. |
+
+---
+
+## Performance SQL & Estudo `EXPLAIN ANALYZE` (DuckDB)
+
+Estudo reproduzível em [docs/sql/analises_avancadas.sql](docs/sql/analises_avancadas.sql) sobre `gold.fct_regional_inflation_monthly` (`2.400` linhas / `20` colunas):
+
+| Estratégia Avaliada | Plano Físico Observado (`EXPLAIN ANALYZE`) | Linhas Processadas no Scan / Join | Tempo Mediano (`5` exec.) |
+| :--- | :--- | :--- | :---: |
+| **Subconsulta Correlacionada** | `2× TABLE_SCAN` + `DELIM_JOIN` + `2× HASH_GROUP_BY` + `RIGHT HASH_JOIN` | `26.160` linhas intermediárias (`~10,9×`) | `20,16 ms` |
+| **Window Function (`AVG OVER`)** | `1× TABLE_SCAN` + `1× WINDOW` (sem joins intermediários) | `2.400` linhas (`1×`, **~1,94× mais rápida**) | `10,37 ms` |
+| **Parquet Direto (`read_parquet` + filtro)** | `1× READ_PARQUET` com *Column Pruning* (`3/20` cols) + *Predicate Pushdown* | `220` linhas (`9,2%` do arquivo) | `3,60 ms` (`0,0036s`) |
 
 ---
 
@@ -118,7 +131,7 @@ flowchart LR
     - `assert_monetary_transmission_bounds.sql`: valida grade `0..18`, unicidade dos picos e identidade `R² == r²`.
     - `assert_inflation_hierarchy_consistency.sql`: valida soma de séries (`40`) em todos os níveis do `GROUPING SETS` e limites de quartis/`PERCENT_RANK()`.
     - `assert_scd2_no_overlaps.sql`: garante ausência de sobreposição temporal nas janelas SCD2 (`snap_indicator_catalog` e `mart_regime_scd2_asof_sql`).
-- **Suíte `pytest` (`12` testes) + `ruff`:** cobertura dos extratores SIDRA/BCB, idempotência incremental em cargas consecutivas, reconciliação OLS SQL vs `scipy.stats`, `GROUPING SETS` e geração dos gráficos/relatório.
+- **Suíte `pytest` (`13` testes) + `ruff`:** cobertura dos extratores SIDRA/BCB, idempotência incremental em cargas consecutivas, reconciliação OLS SQL vs `scipy.stats`, `GROUPING SETS`, execução das `7` queries SQL em [docs/sql/analises_avancadas.sql](docs/sql/analises_avancadas.sql) e geração dos gráficos/relatório.
 
 ---
 
@@ -174,6 +187,7 @@ analytics-macro-credito-br/
 ├── docs/
 │   ├── charts/                           # 4 graficos PNG gerados automaticamente
 │   ├── powerbi/guia_dax_star_schema.md   # Relacionamentos e 12 medidas DAX prontas
+│   ├── sql/analises_avancadas.sql        # Vitrine executavel (7 queries SQL + EXPLAIN ANALYZE)
 │   └── relatorio_interativo.html         # Dashboard Plotly interativo
 ├── notebooks/
 │   └── 01_analise_macro_credito_br.ipynb # Notebook analitico executado com outputs inline
