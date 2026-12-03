@@ -91,3 +91,34 @@ def test_monetary_regime_cycles_gaps_and_islands() -> None:
     assert int(cycles["is_current_cycle"].sum()) == 1
     assert (cycles["start_month"] <= cycles["end_month"]).all()
     assert cycles["inadimplencia_pf_peak_pct"].notna().all()
+
+
+def test_sql_ols_lags_reconcile_with_python_scipy() -> None:
+    con = duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    try:
+        macro = con.execute(
+            "SELECT * FROM gold.fct_macro_credit_monthly ORDER BY competence_month"
+        ).fetchdf()
+        sql_lags = con.execute(
+            "SELECT * FROM gold.mart_monetary_transmission_sql ORDER BY lag_months"
+        ).fetchdf()
+        anomalies = con.execute(
+            "SELECT * FROM gold.mart_macro_anomalies_sql ORDER BY competence_month"
+        ).fetchdf()
+    finally:
+        con.close()
+
+    py_lags = compute_cross_lag_table(macro, max_lag=18)
+    merged = sql_lags.merge(py_lags, on="lag_months", suffixes=("_sql", "_py"))
+
+    assert len(merged) == 19
+    assert (merged["n_obs_sql"] == merged["n_obs_py"]).all()
+    assert (merged["corr_pearson"] - merged["pearson_r"]).abs().max() < 1e-5
+    assert (merged["corr_spearman"] - merged["spearman_rho"]).abs().max() < 1e-5
+
+    sql_peak_spearman = int(sql_lags.loc[sql_lags["is_peak_spearman_lag"], "lag_months"].iloc[0])
+    py_peak_spearman = int(py_lags.loc[py_lags["spearman_rho"].idxmax(), "lag_months"])
+    assert sql_peak_spearman == py_peak_spearman
+
+    assert len(anomalies) == len(macro)
+    assert int(anomalies["is_any_anomaly"].sum()) >= 5

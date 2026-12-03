@@ -19,6 +19,8 @@ GOLD_TABLES = (
     "fct_regional_inflation_monthly",
     "fct_ipca_grupos_brasil_monthly",
     "mart_monetary_regime_cycles",
+    "mart_monetary_transmission_sql",
+    "mart_macro_anomalies_sql",
 )
 
 

@@ -28,7 +28,7 @@ flowchart LR
     Bronze --> Silver["dbt Silver Views\n(stg_bcb_monthly, stg_ibge_*)"]
     Silver --> Inter["dbt Intermediate\n(Lags, IPCA 12M, Juro Real Ex-Post)"]
     Inter --> Gold["dbt Gold Star Schema\n(DuckDB + data/gold/*.parquet)"]
-    Gold --> QA["Qualidade Automatizada\n(66 dbt data_tests + pytest)"]
+    Gold --> QA["Qualidade Automatizada\n(81 dbt data_tests + pytest)"]
     Gold --> BI["Consumo Analitico\n(Notebook Jupyter, PNG/Plotly, Power BI DAX)"]
 ```
 
@@ -84,12 +84,14 @@ flowchart LR
 | `fct_regional_inflation_monthly` | Fato | `(calendar_key, rm_code, category_code)` (`2.400` linhas) | IPCA mensal e 12M das 10 RMs, *spread* frente ao Brasil, volatilidade 12M e ranking mensal. |
 | `fct_ipca_grupos_brasil_monthly` | Fato | `(calendar_key, category_code)` (`600` linhas) | Decomposição nacional mensal e 12M pelos 10 grupos/geral do IPCA IBGE. |
 | `mart_monetary_regime_cycles` | Mart (*Gaps & Islands*) | `cycle_id` (`5` ciclos) | Episódios contínuos de regime monetário (duração, Selic inicial/final/pico, IPCA acumulado e pico de inadimplência PF). |
+| `mart_monetary_transmission_sql` | Mart (*OLS & Lags SQL*) | `lag_months` (`0..18`, `19` linhas) | Regressão OLS (`REGR_SLOPE`, `REGR_R2`), `CORR` Pearson/Spearman e pico via `QUALIFY` + `GENERATE_SERIES`. |
+| `mart_macro_anomalies_sql` | Mart (*Z-Score 24M*) | `calendar_key` (`106` meses) | Detecção mensal de choques de IPCA e inadimplência PF via Z-score móvel de 24 meses (`|z| >= 2,0`). |
 
 ---
 
 ## Qualidade de Dados e Testes
 
-- **66 `data_tests` no `dbt build` (0 erros, 0 warnings):**
+- **81 `data_tests` no `dbt build` (0 erros, 0 warnings):**
   - Genéricos: `unique`, `not_null`, integridade referencial (`relationships`) entre fatos e dimensões, `accepted_values` em `regime_monetario`.
   - Singulares SQL ([dbt_project/tests/](dbt_project/tests/)):
     - `assert_no_calendar_gaps.sql`: garante série mensal contínua sem lacunas.
@@ -97,6 +99,7 @@ flowchart LR
     - `assert_delinquency_bounds.sql`: valida limites plausíveis de inadimplência e endividamento.
     - `assert_regional_ipca_10_rms.sql`: valida cobertura simultânea das 10 RMs em cada mês/categoria.
     - `assert_regime_cycles_reconcile.sql`: valida soma exata das durações (`106` meses), continuidade e não sobreposição dos ciclos.
+    - `assert_monetary_transmission_bounds.sql`: valida grade `0..18`, unicidade dos picos e identidade `R² == r²`.
 - **Suíte `pytest` + `ruff`:** cobertura dos extratores SIDRA/BCB, integridade no DuckDB e geração dos gráficos/relatório.
 
 ---
