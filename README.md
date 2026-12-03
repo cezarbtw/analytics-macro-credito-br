@@ -99,8 +99,8 @@ flowchart LR
 | **[#1 — Gaps & Islands](https://github.com/cezarbtw/analytics-macro-credito-br/issues/1)** | Concluída ([PR #7](https://github.com/cezarbtw/analytics-macro-credito-br/pull/7)) | `mart_monetary_regime_cycles`: diferença de `ROW_NUMBER()`, `FIRST_VALUE`/`LAST_VALUE` com frame completo e IPCA composto nos `5` episódios contínuos (`106` meses). |
 | **[#2 — OLS, Lags & Z-Score](https://github.com/cezarbtw/analytics-macro-credito-br/issues/2)** | Concluída ([PR #8](https://github.com/cezarbtw/analytics-macro-credito-br/pull/8)) | `mart_monetary_transmission_sql` (`GENERATE_SERIES(0, 18)`, `CORR`, `REGR_SLOPE`, `REGR_R2`, `QUALIFY`, Spearman por postos médios) e `mart_macro_anomalies_sql` (`18` choques via Z-score móvel 24M). |
 | **[#3 — Rollup Hierárquico & Quartis](https://github.com/cezarbtw/analytics-macro-credito-br/issues/3)** | Concluída ([PR #9](https://github.com/cezarbtw/analytics-macro-credito-br/pull/9)) | `mart_inflation_hierarchy_rollup` (`GROUPING SETS` + `GROUPING()` em 4 níveis, destacando Sudeste `28,65%` vs Sul `23,72%` no Índice Geral) e quartis `NTILE(4)` / `PERCENT_RANK()` em RMs e meses. |
-| **[#4 — Incremental & SCD Tipo 2](https://github.com/cezarbtw/analytics-macro-credito-br/issues/4)** | Concluída | `fct_macro_credit_monthly` incremental (`delete+insert` com *lookback* de 3 meses), `dbt snapshot` SCD Tipo 2 (`snap_indicator_catalog`) e DuckDB `ASOF JOIN` (`mart_regime_scd2_asof_sql`). |
-| **[#5 — Macro Jinja SQL DRY](https://github.com/cezarbtw/analytics-macro-credito-br/issues/5)** | Aberta | Extrair fórmula composta 12M para macro reutilizável em `dbt_project/macros/`. |
+| **[#4 — Incremental & SCD Tipo 2](https://github.com/cezarbtw/analytics-macro-credito-br/issues/4)** | Concluída ([PR #10](https://github.com/cezarbtw/analytics-macro-credito-br/pull/10)) | `fct_macro_credit_monthly` incremental (`delete+insert` com *lookback* de 3 meses), `dbt snapshot` SCD Tipo 2 (`snap_indicator_catalog`) e DuckDB `ASOF JOIN` (`mart_regime_scd2_asof_sql`). |
+| **[#5 — Macro Jinja SQL DRY](https://github.com/cezarbtw/analytics-macro-credito-br/issues/5)** | Concluída | Macro `compound_rolling_pct` em `dbt_project/macros/compound_rolling_pct.sql` consumida nos modelos `intermediate` com paridade numérica exata (`assert_frame_equal`). |
 | **[#6 — Vitrine SQL & EXPLAIN ANALYZE](https://github.com/cezarbtw/analytics-macro-credito-br/issues/6)** | Aberta | Queries comentadas em `docs/sql/` + comparativo de plano de execução no DuckDB. |
 
 ---
@@ -162,7 +162,9 @@ analytics-macro-credito-br/
 ├── dbt_project/
 │   ├── dbt_project.yml
 │   ├── profiles.yml                      # Configuracao duckdb portavel (env_var DBT_DATA_DIR)
-│   ├── macros/generate_schema_name.sql
+│   ├── macros/
+│   │   ├── compound_rolling_pct.sql      # Macro Jinja DRY para capitalizacao composta movel
+│   │   └── generate_schema_name.sql
 │   ├── models/
 │   │   ├── staging/                      # Views Silver higienizadas + sources.yml + schema.yml
 │   │   ├── intermediate/                 # Juro real, IPCA 12M multiplicativo e lags monetarios
