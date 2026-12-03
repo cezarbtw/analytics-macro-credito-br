@@ -22,20 +22,7 @@ rolling_inflation AS (
     SELECT
         *,
         ROW_NUMBER() OVER (ORDER BY competence_month) AS month_seq,
-        CASE
-            WHEN ROW_NUMBER() OVER (ORDER BY competence_month) >= 12 THEN
-                ROUND(
-                    (
-                        EXP(
-                            SUM(LN(1.0 + ipca_mensal_pct / 100.0)) OVER (
-                                ORDER BY competence_month
-                                ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
-                            )
-                        ) - 1.0
-                    ) * 100.0,
-                    2
-                )
-        END AS ipca_12m_pct
+        {{ compound_rolling_pct('ipca_mensal_pct', 'competence_month', none, 12, 2) }} AS ipca_12m_pct
     FROM pivoted
 ),
 rates_and_lags AS (

@@ -4,21 +4,7 @@ WITH br_accum AS (
         category_code,
         category_name,
         ipca_brasil_mensal_pct,
-        CASE
-            WHEN ROW_NUMBER() OVER (PARTITION BY category_code ORDER BY competence_month) >= 12 THEN
-                ROUND(
-                    (
-                        EXP(
-                            SUM(LN(1.0 + ipca_brasil_mensal_pct / 100.0)) OVER (
-                                PARTITION BY category_code
-                                ORDER BY competence_month
-                                ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
-                            )
-                        ) - 1.0
-                    ) * 100.0,
-                    2
-                )
-        END AS ipca_brasil_12m_pct
+        {{ compound_rolling_pct('ipca_brasil_mensal_pct', 'competence_month', ['category_code'], 12, 2) }} AS ipca_brasil_12m_pct
     FROM {{ ref('stg_ibge_ipca_br_grupos') }}
 ),
 rm_accum AS (
@@ -31,21 +17,7 @@ rm_accum AS (
         rm.category_code,
         rm.category_name,
         rm.ipca_mensal_pct,
-        CASE
-            WHEN ROW_NUMBER() OVER (PARTITION BY rm.rm_code, rm.category_code ORDER BY rm.competence_month) >= 12 THEN
-                ROUND(
-                    (
-                        EXP(
-                            SUM(LN(1.0 + rm.ipca_mensal_pct / 100.0)) OVER (
-                                PARTITION BY rm.rm_code, rm.category_code
-                                ORDER BY rm.competence_month
-                                ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
-                            )
-                        ) - 1.0
-                    ) * 100.0,
-                    2
-                )
-        END AS ipca_rm_12m_pct,
+        {{ compound_rolling_pct('rm.ipca_mensal_pct', 'rm.competence_month', ['rm.rm_code', 'rm.category_code'], 12, 2) }} AS ipca_rm_12m_pct,
         CASE
             WHEN ROW_NUMBER() OVER (PARTITION BY rm.rm_code, rm.category_code ORDER BY rm.competence_month) >= 12 THEN
                 ROUND(
