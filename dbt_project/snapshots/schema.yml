@@ -1,0 +1,16 @@
+version: 2
+
+snapshots:
+  - name: snap_indicator_catalog
+    description: "Snapshot SCD Tipo 2 rastreando alteracoes de metadados no catalogo oficial de indicadores BCB e IBGE."
+    columns:
+      - name: dbt_scd_id
+        data_tests:
+          - unique
+          - not_null
+      - name: indicator_id
+        data_tests:
+          - not_null
+      - name: dbt_valid_from
+        data_tests:
+          - not_null

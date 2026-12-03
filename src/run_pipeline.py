@@ -22,6 +22,7 @@ GOLD_TABLES = (
     "mart_monetary_transmission_sql",
     "mart_macro_anomalies_sql",
     "mart_inflation_hierarchy_rollup",
+    "mart_regime_scd2_asof_sql",
 )
 
 

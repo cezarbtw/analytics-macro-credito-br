@@ -198,3 +198,25 @@ models:
       - name: volatility_percent_rank
         data_tests:
           - not_null
+
+  - name: mart_regime_scd2_asof_sql
+    description: "Cruzamento temporal point-in-time via DuckDB ASOF JOIN entre IPCA regional e janelas SCD Tipo 2 dos regimes monetarios."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_calendar')
+              field: calendar_key
+      - name: rm_code
+        data_tests:
+          - not_null
+      - name: regime_version_id
+        data_tests:
+          - not_null
+      - name: valid_from
+        data_tests:
+          - not_null
+      - name: valid_to
+        data_tests:
+          - not_null
