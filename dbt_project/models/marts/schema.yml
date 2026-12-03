@@ -128,3 +128,46 @@ models:
       - name: inadimplencia_pf_peak_pct
         data_tests:
           - not_null
+
+  - name: mart_monetary_transmission_sql
+    description: "Varredura dinamica de defasagens (0..18 meses) entre Selic(t-k) e Inadimplencia PF(t) usando CORR, REGR_SLOPE, REGR_INTERCEPT, REGR_R2, Spearman por postos medios e QUALIFY em SQL puro."
+    columns:
+      - name: lag_months
+        data_tests:
+          - unique
+          - not_null
+      - name: n_obs
+        data_tests:
+          - not_null
+      - name: corr_pearson
+        data_tests:
+          - not_null
+      - name: corr_spearman
+        data_tests:
+          - not_null
+      - name: regr_slope_pp_per_selic
+        data_tests:
+          - not_null
+      - name: regr_r2
+        data_tests:
+          - not_null
+
+  - name: mart_macro_anomalies_sql
+    description: "Deteccao mensal de choques de IPCA e inadimplencia PF via Z-Score movel de 24 meses em SQL puro."
+    columns:
+      - name: calendar_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_calendar')
+              field: calendar_key
+      - name: competence_month
+        data_tests:
+          - unique
+          - not_null
+      - name: anomaly_classification
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ["Normal", "Choque IPCA", "Choque Inadimplencia PF", "Choque Duplo"]
