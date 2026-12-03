@@ -171,3 +171,30 @@ models:
           - not_null
           - accepted_values:
               values: ["Normal", "Choque IPCA", "Choque Inadimplencia PF", "Choque Duplo"]
+
+  - name: mart_inflation_hierarchy_rollup
+    description: "Rollup hierarquico (RM -> Macrorregiao -> Brasil -> Total Geral) via GROUPING SETS e GROUPING(), com quartis NTILE(4) e PERCENT_RANK()."
+    columns:
+      - name: hierarchy_id
+        data_tests:
+          - unique
+          - not_null
+      - name: aggregation_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ["RM", "Macrorregiao", "Brasil (Media RMs)", "Total Geral"]
+      - name: ipca_5y_accum_pct
+        data_tests:
+          - not_null
+      - name: inflation_quartile
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+      - name: inflation_percent_rank
+        data_tests:
+          - not_null
+      - name: volatility_percent_rank
+        data_tests:
+          - not_null

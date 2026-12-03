@@ -15,7 +15,9 @@ SELECT
     r.spread_vs_brasil_mensal_pp,
     r.spread_vs_brasil_12m_pp,
     r.volatilidade_12m_pp,
-    r.rank_mensal_rm
+    r.rank_mensal_rm,
+    r.monthly_inflation_quartile,
+    r.monthly_inflation_percent_rank
 FROM {{ ref('int_regional_inflation_enriched') }} AS r
 INNER JOIN {{ ref('dim_calendar') }} AS c
     ON r.competence_month = c.competence_month
