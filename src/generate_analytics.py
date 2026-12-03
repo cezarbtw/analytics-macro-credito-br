@@ -77,83 +77,84 @@ def compute_cross_lag_table(macro: pd.DataFrame, max_lag: int = 18) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
-def _milestone_indices(dates: pd.Series, valid_mask: pd.Series | None = None) -> list[int]:
-    """Seleciona fechamentos anuais (dezembro) e o ultimo ponto valido da serie."""
-    dt = pd.to_datetime(dates)
-    mask = pd.Series(True, index=dates.index) if valid_mask is None else valid_mask.fillna(False)
-    valid_pos = [int(i) for i in dates.index[mask]]
-    if not valid_pos:
+def _extreme_and_end_indices(values: pd.Series) -> list[int]:
+    """Seleciona apenas as pontas (inicio, fim) e extremos (minimo e maximo) validos."""
+    valid_idx = [int(i) for i in values.index[values.notna()]]
+    if not valid_idx:
         return []
-    picks = [i for i in valid_pos if dt.loc[i].month == 12]
-    if valid_pos[-1] not in picks:
-        picks.append(valid_pos[-1])
-    return picks
+    sub = values.loc[valid_idx]
+    picks = [valid_idx[0], int(sub.idxmin()), int(sub.idxmax()), valid_idx[-1]]
+    ordered: list[int] = []
+    for idx in picks:
+        if idx not in ordered:
+            ordered.append(idx)
+    return sorted(ordered)
 
 
-def _annotate_line_pair(
+def _annotate_series_extremes(
     ax: plt.Axes,
     x_vals: pd.Series,
-    y_top: pd.Series,
-    y_bot: pd.Series,
-    color_top: str,
-    color_bot: str,
-    indices: list[int],
+    values: pd.Series,
+    color: str,
     fmt: str = "{:.2f}%",
-    min_gap: float = 1.6,
+    forced_va: str | None = None,
+    highlight_indices: set[int] | None = None,
 ) -> None:
-    """Adiciona marcadores e rotulos % nos marcos evitando colisao entre duas series."""
+    """Marca e rotula somente as pontas (inicio/fim) e extremos (min/max) da serie."""
+    indices = _extreme_and_end_indices(values)
+    if not indices:
+        return
+    valid_vals = values.dropna()
+    v_min = float(valid_vals.min())
+    v_max = float(valid_vals.max())
+    first_i, last_i = indices[0], indices[-1]
+    pill_default = {"boxstyle": "round,pad=0.16", "fc": "white", "ec": color, "lw": 0.6, "alpha": 0.90}
+    pill_hi = {"boxstyle": "round,pad=0.22", "fc": color, "ec": "white", "lw": 0.8, "alpha": 0.95}
+
     for idx in indices:
-        xt = x_vals.iloc[idx]
-        vt = y_top.iloc[idx]
-        vb = y_bot.iloc[idx]
-        t_valid = pd.notna(vt)
-        b_valid = pd.notna(vb)
-        if t_valid:
-            ax.scatter([xt], [vt], color=color_top, s=22, zorder=5, edgecolors="white", lw=0.6)
-        if b_valid:
-            ax.scatter([xt], [vb], color=color_bot, s=22, zorder=5, edgecolors="white", lw=0.6)
+        xv = x_vals.iloc[idx]
+        yv = float(values.iloc[idx])
+        is_hi = highlight_indices is not None and idx in highlight_indices
 
-        if t_valid and b_valid:
-            if abs(float(vt) - float(vb)) < min_gap:
-                top_first = float(vt) >= float(vb)
-                dy_t, va_t = (7, "bottom") if top_first else (-9, "top")
-                dy_b, va_b = (-9, "top") if top_first else (7, "bottom")
-            else:
-                dy_t, va_t = (6, "bottom")
-                dy_b, va_b = (-8, "top")
+        ax.scatter(
+            [xv],
+            [yv],
+            color=color,
+            s=36 if is_hi else 26,
+            zorder=6,
+            edgecolors="white",
+            lw=0.8,
+        )
+
+        if forced_va == "top":
+            va, dy = "top", -9
+        elif forced_va == "bottom":
+            va, dy = "bottom", 7
+        elif abs(yv - v_min) < 1e-9 and yv < v_max:
+            va, dy = "top", -9
         else:
-            dy_t, va_t = (6, "bottom")
-            dy_b, va_b = (-8, "top")
+            va, dy = "bottom", 7
 
-        pill = {"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.82}
-        if t_valid:
-            ax.annotate(
-                fmt.format(float(vt)),
-                xy=(xt, float(vt)),
-                xytext=(0, dy_t),
-                textcoords="offset points",
-                ha="center",
-                va=va_t,
-                fontsize=7.3,
-                fontweight="bold",
-                color=color_top,
-                bbox=pill,
-                zorder=6,
-            )
-        if b_valid:
-            ax.annotate(
-                fmt.format(float(vb)),
-                xy=(xt, float(vb)),
-                xytext=(0, dy_b),
-                textcoords="offset points",
-                ha="center",
-                va=va_b,
-                fontsize=7.3,
-                fontweight="bold",
-                color=color_bot,
-                bbox=pill,
-                zorder=6,
-            )
+        ha = "center"
+        dx = 0
+        if idx == first_i:
+            ha, dx = "left", 2
+        elif idx == last_i:
+            ha, dx = "right", -2
+
+        ax.annotate(
+            fmt.format(yv),
+            xy=(xv, yv),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            ha=ha,
+            va=va,
+            fontsize=7.6,
+            fontweight="bold",
+            color="white" if is_hi else color,
+            bbox=pill_hi if is_hi else pill_default,
+            zorder=7,
+        )
 
 
 def plot_macro_and_delinquency(macro: pd.DataFrame, out_path: Path) -> None:
@@ -184,66 +185,26 @@ def plot_macro_and_delinquency(macro: pd.DataFrame, out_path: Path) -> None:
     )
     ax1.axhline(0, color="#64748b", lw=0.8)
 
-    picks_top = _milestone_indices(dates)
-    pill = {"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.84}
-    for idx in picks_top:
-        dt_x = dates.iloc[idx]
-        s_val = macro["selic_meta_eom_pct"].iloc[idx]
-        i_val = macro["ipca_12m_pct"].iloc[idx]
-        r_val = macro["juro_real_ex_post_pct"].iloc[idx]
-        pts = [("selic", float(s_val), PALETTE["brand"])]
-        if pd.notna(i_val):
-            pts.append(("ipca", float(i_val), PALETTE["amber"]))
-        if pd.notna(r_val):
-            pts.append(("real", float(r_val), PALETTE["accent"]))
-        pts.sort(key=lambda item: item[1])
-
-        placed_y: list[float] = []
-        for idx_pt, (_, val, col) in enumerate(pts):
-            ax1.scatter([dt_x], [val], color=col, s=22, zorder=5, edgecolors="white", lw=0.6)
-            if len(pts) == 3 and idx_pt == 1 and abs(pts[2][1] - val) < 1.5 and abs(val - pts[0][1]) > 2.0:
-                dy, va = (-9, "top")
-            else:
-                dy = 6 if val >= 0 else -8
-                va = "bottom" if val >= 0 else "top"
-                if placed_y and abs(val - placed_y[-1]) < 1.8:
-                    dy = 12 if va == "bottom" else -12
-            ax1.annotate(
-                f"{val:.2f}%",
-                xy=(dt_x, val),
-                xytext=(0, dy),
-                textcoords="offset points",
-                ha="center",
-                va=va,
-                fontsize=7.2,
-                fontweight="bold",
-                color=col,
-                bbox=pill,
-                zorder=6,
-            )
-            placed_y.append(val)
+    selic_peak_idx = {int(macro["selic_meta_eom_pct"].idxmax())}
+    ipca_peak_idx = {int(macro["ipca_12m_pct"].idxmax())}
+    _annotate_series_extremes(ax1, dates, macro["selic_meta_eom_pct"], PALETTE["brand"], highlight_indices=selic_peak_idx)
+    _annotate_series_extremes(ax1, dates, macro["ipca_12m_pct"], PALETTE["amber"], forced_va="bottom", highlight_indices=ipca_peak_idx)
+    _annotate_series_extremes(ax1, dates, macro["juro_real_ex_post_pct"], PALETTE["accent"])
 
     ax1.set_title("Brasil (2018-2026): Ciclo Monetario, Inflacao 12M e Juro Real Ex-Post", loc="left")
     ax1.set_ylabel("Taxa (% a.a. / % 12M)")
-    ax1.set_ylim(-6.2, 17.6)
+    ax1.set_ylim(-6.4, 17.8)
     ax1.legend(loc="upper left", ncol=2, fontsize=8.5)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
     ax2.plot(dates, macro["inadimplencia_pf_pct"], color=PALETTE["alert"], lw=2.4, label="Inadimplencia PF >90d (%)")
     ax2.plot(dates, macro["inadimplencia_pj_pct"], color=PALETTE["slate"], lw=2.0, label="Inadimplencia PJ >90d (%)")
-    _annotate_line_pair(
-        ax2,
-        dates,
-        macro["inadimplencia_pf_pct"],
-        macro["inadimplencia_pj_pct"],
-        PALETTE["alert"],
-        PALETTE["slate"],
-        picks_top,
-        fmt="{:.2f}%",
-        min_gap=0.7,
-    )
-    ax2.set_ylim(1.0, 7.0)
+
+    pf_peak_idx = {int(macro["inadimplencia_pf_pct"].idxmax())}
+    _annotate_series_extremes(ax2, dates, macro["inadimplencia_pf_pct"], PALETTE["alert"], forced_va="bottom", highlight_indices=pf_peak_idx)
+    _annotate_series_extremes(ax2, dates, macro["inadimplencia_pj_pct"], PALETTE["slate"], forced_va="top")
+    ax2.set_ylim(0.85, 6.95)
 
     ax2_r = ax2.twinx()
     ax2_r.plot(
@@ -255,23 +216,27 @@ def plot_macro_and_delinquency(macro: pd.DataFrame, out_path: Path) -> None:
         ls=":",
         label="Endividamento Familias (% Renda 12m)",
     )
-    endiv_picks = _milestone_indices(dates, macro["endividamento_familias_pct"].notna())
-    if endiv_picks:
-        last_e = endiv_picks[-1]
-        ev = float(macro["endividamento_familias_pct"].iloc[last_e])
-        ax2_r.scatter([dates.iloc[last_e]], [ev], color="#7c3aed", s=26, zorder=5)
-        ax2_r.annotate(
-            f"{ev:.1f}%",
-            xy=(dates.iloc[last_e], ev),
-            xytext=(-6, 6),
-            textcoords="offset points",
-            ha="right",
-            va="bottom",
-            fontsize=7.5,
-            fontweight="bold",
-            color="#7c3aed",
-            bbox=pill,
-        )
+    endiv_idx = _extreme_and_end_indices(macro["endividamento_familias_pct"])
+    if endiv_idx:
+        for idx, ha_e, va_e, dx_e, dy_e in (
+            (endiv_idx[0], "left", "bottom", 4, 6),
+            (endiv_idx[-1], "right", "center", -8, 0),
+        ):
+            ev = float(macro["endividamento_familias_pct"].iloc[idx])
+            ax2_r.scatter([dates.iloc[idx]], [ev], color="#7c3aed", s=26, zorder=6, edgecolors="white", lw=0.7)
+            ax2_r.annotate(
+                f"{ev:.1f}%",
+                xy=(dates.iloc[idx], ev),
+                xytext=(dx_e, dy_e),
+                textcoords="offset points",
+                ha=ha_e,
+                va=va_e,
+                fontsize=7.5,
+                fontweight="bold",
+                color="#7c3aed",
+                bbox={"boxstyle": "round,pad=0.14", "fc": "white", "ec": "#7c3aed", "lw": 0.6, "alpha": 0.92},
+                zorder=7,
+            )
     ax2_r.grid(False)
     ax2_r.set_ylabel("Endividamento Familias (% Renda)", color="#7c3aed")
     ax2_r.tick_params(axis="y", colors="#7c3aed")
@@ -297,38 +262,41 @@ def plot_monetary_lag_analysis(macro: pd.DataFrame, lags_df: pd.DataFrame, out_p
     """Grafico 2: Analise de defasagem Selic -> Inadimplencia PF (curva de lags + scatter no pico)."""
     best_row = lags_df.loc[lags_df["spearman_rho"].idxmax()]
     best_lag = int(best_row["lag_months"])
+    best_pearson_row = lags_df.loc[lags_df["pearson_r"].idxmax()]
+    best_pearson_lag = int(best_pearson_row["lag_months"])
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 5.3))
 
     ax1.plot(lags_df["lag_months"], lags_df["spearman_rho"], marker="o", color=PALETTE["brand"], lw=2.3, label="Spearman rho")
     ax1.plot(lags_df["lag_months"], lags_df["pearson_r"], marker="s", color=PALETTE["accent"], lw=2.0, ls="--", label="Pearson r")
     ax1.axvline(best_lag, color=PALETTE["alert"], ls=":", lw=1.6)
-    pill = {"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.85}
-    for k in (0, 3, 7, 12, 18):
+    pill = {"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.88}
+    for k in sorted({0, best_pearson_lag, 18}):
         row_k = lags_df.loc[lags_df["lag_months"] == k].iloc[0]
         sp_v = float(row_k["spearman_rho"])
         pe_v = float(row_k["pearson_r"])
         sp_above = sp_v >= pe_v
+        if k in (0, 18):
+            ax1.annotate(
+                f"{sp_v:.2f}",
+                xy=(k, sp_v),
+                xytext=(0, 7 if sp_above else -9),
+                textcoords="offset points",
+                ha="center",
+                va="bottom" if sp_above else "top",
+                fontsize=7.5,
+                fontweight="bold",
+                color=PALETTE["brand"],
+                bbox=pill,
+            )
         ax1.annotate(
-            f"{sp_v:.2f}",
-            xy=(k, sp_v),
-            xytext=(0, 7 if sp_above else -9),
-            textcoords="offset points",
-            ha="center",
-            va="bottom" if sp_above else "top",
-            fontsize=7.3,
-            fontweight="bold",
-            color=PALETTE["brand"],
-            bbox=pill,
-        )
-        ax1.annotate(
-            f"{pe_v:.2f}",
+            f"{pe_v:.3f}" if k == best_pearson_lag else f"{pe_v:.2f}",
             xy=(k, pe_v),
             xytext=(0, -9 if sp_above else 7),
             textcoords="offset points",
             ha="center",
             va="top" if sp_above else "bottom",
-            fontsize=7.3,
+            fontsize=7.5,
             fontweight="bold",
             color=PALETTE["accent"],
             bbox=pill,
@@ -473,18 +441,10 @@ def plot_credit_growth_and_regimes(macro: pd.DataFrame, out_path: Path) -> None:
     ax1.plot(dates, macro["credito_pj_yoy_pct"], color=PALETTE["accent"], lw=2.0, label="Credito PJ YoY (%)")
     ax1.axhline(0, color="#64748b", lw=0.8)
 
-    yoy_picks = _milestone_indices(dates, macro["credito_pf_yoy_pct"].notna())
-    _annotate_line_pair(
-        ax1,
-        dates,
-        macro["credito_pf_yoy_pct"],
-        macro["credito_pj_yoy_pct"],
-        PALETTE["brand"],
-        PALETTE["accent"],
-        yoy_picks,
-        fmt="{:.1f}%",
-        min_gap=2.2,
-    )
+    pf_peak_yoy = {int(macro["credito_pf_yoy_pct"].idxmax())}
+    pj_peak_yoy = {int(macro["credito_pj_yoy_pct"].idxmax())}
+    _annotate_series_extremes(ax1, dates, macro["credito_pf_yoy_pct"], PALETTE["brand"], fmt="{:.1f}%", highlight_indices=pf_peak_yoy)
+    _annotate_series_extremes(ax1, dates, macro["credito_pj_yoy_pct"], PALETTE["accent"], fmt="{:.1f}%", highlight_indices=pj_peak_yoy)
 
     ax1.set_title("Crescimento Anual (YoY) da Carteira de Credito SFN", loc="left")
     ax1.set_ylabel("Variacao 12 Meses (%)")
@@ -538,8 +498,8 @@ def plot_credit_growth_and_regimes(macro: pd.DataFrame, out_path: Path) -> None:
     plt.close(fig)
 
 
-def _plotly_milestone_texts(dates: pd.Series, values: pd.Series, fmt: str = "{:.2f}%") -> list[str | None]:
-    picks = set(_milestone_indices(dates, values.notna()))
+def _plotly_milestone_texts(values: pd.Series, fmt: str = "{:.2f}%") -> list[str | None]:
+    picks = set(_extreme_and_end_indices(values))
     return [fmt.format(float(v)) if (i in picks and pd.notna(v)) else None for i, v in enumerate(values)]
 
 
@@ -570,14 +530,13 @@ def generate_interactive_plotly_report(
         horizontal_spacing=0.1,
     )
 
-    dates = pd.Series(macro["competence_month"])
     fig.add_trace(
         go.Scatter(
             x=macro["competence_month"],
             y=macro["selic_meta_eom_pct"],
             name="Selic Meta",
             mode="lines+text",
-            text=_plotly_milestone_texts(dates, macro["selic_meta_eom_pct"]),
+            text=_plotly_milestone_texts(macro["selic_meta_eom_pct"]),
             textposition="top center",
             textfont={"size": 10},
             line={"color": "#0f766e", "width": 2.5},
@@ -602,7 +561,7 @@ def generate_interactive_plotly_report(
             y=macro["inadimplencia_pf_pct"],
             name="Inadimplencia PF",
             mode="lines+text",
-            text=_plotly_milestone_texts(dates, macro["inadimplencia_pf_pct"]),
+            text=_plotly_milestone_texts(macro["inadimplencia_pf_pct"]),
             textposition="top center",
             textfont={"size": 10},
             line={"color": "#e11d48", "width": 2.5},
@@ -616,7 +575,7 @@ def generate_interactive_plotly_report(
             y=macro["inadimplencia_pj_pct"],
             name="Inadimplencia PJ",
             mode="lines+text",
-            text=_plotly_milestone_texts(dates, macro["inadimplencia_pj_pct"]),
+            text=_plotly_milestone_texts(macro["inadimplencia_pj_pct"]),
             textposition="bottom center",
             textfont={"size": 10},
             line={"color": "#475569", "width": 2},
