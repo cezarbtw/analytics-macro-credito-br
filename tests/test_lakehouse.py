@@ -1,9 +1,11 @@
+import shutil
+
 import duckdb
 import pandas as pd
 
-from src.config import DUCKDB_PATH, GOLD_DIR
+from src.config import BRONZE_DIR, DUCKDB_PATH, GOLD_DIR
 from src.generate_analytics import compute_cross_lag_table, run_charts
-from src.run_pipeline import GOLD_TABLES
+from src.run_pipeline import GOLD_TABLES, run_dbt_build
 
 
 def test_gold_parquets_exist_and_are_non_empty() -> None:
@@ -149,3 +151,43 @@ def test_inflation_hierarchy_grouping_sets_and_quartiles() -> None:
     assert all(val == 40 for val in sums_by_level.values())
     assert set(hierarchy["inflation_quartile"].unique()).issubset({1, 2, 3, 4})
     assert monthly_q == (1, 4, 0.0, 1.0)
+
+
+def test_incremental_idempotency_and_scd2_snapshot(tmp_path) -> None:
+    tmp_data = tmp_path / "data"
+    shutil.copytree(BRONZE_DIR, tmp_data / "bronze")
+
+    # 1a execucao (carga inicial completa) e 2a execucao (incremental lookback 3M)
+    run_dbt_build(data_dir=tmp_data)
+    run_dbt_build(data_dir=tmp_data)
+
+    tmp_duckdb = tmp_data / "lakehouse.duckdb"
+    con = duckdb.connect(str(tmp_duckdb), read_only=True)
+    try:
+        fact_rows, distinct_keys = con.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT calendar_key) FROM gold.fct_macro_credit_monthly"
+        ).fetchone()
+        snap_rows, snap_active = con.execute(
+            """
+            SELECT
+                COUNT(*),
+                SUM(CASE WHEN dbt_valid_to IS NULL THEN 1 ELSE 0 END)
+            FROM snapshots.snap_indicator_catalog
+            """
+        ).fetchone()
+        asof_rows, asof_bad = con.execute(
+            """
+            SELECT
+                COUNT(*),
+                SUM(CASE WHEN competence_month < valid_from OR competence_month > valid_to THEN 1 ELSE 0 END)
+            FROM gold.mart_regime_scd2_asof_sql
+            """
+        ).fetchone()
+    finally:
+        con.close()
+
+    assert fact_rows == distinct_keys >= 90
+    assert snap_rows == 12
+    assert snap_active == 12
+    assert asof_rows == 600
+    assert asof_bad == 0

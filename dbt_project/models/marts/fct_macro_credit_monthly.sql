@@ -1,3 +1,11 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key='calendar_key',
+        incremental_strategy='delete+insert'
+    )
+}}
+
 SELECT
     c.calendar_key,
     m.competence_month,
@@ -33,4 +41,11 @@ SELECT
 FROM {{ ref('int_macro_credit_enriched') }} AS m
 INNER JOIN {{ ref('dim_calendar') }} AS c
     ON m.competence_month = c.competence_month
+{% if is_incremental() %}
+-- Reprocessa os ultimos 3 meses para absorver revisoes retrospectivas do BCB com idempotencia
+WHERE m.competence_month >= (
+    SELECT CAST(MAX(competence_month) - INTERVAL '3 months' AS DATE)
+    FROM {{ this }}
+)
+{% endif %}
 ORDER BY m.competence_month
