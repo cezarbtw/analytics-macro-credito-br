@@ -77,7 +77,20 @@ SELECT
     DENSE_RANK() OVER (
         PARTITION BY rm.competence_month, rm.category_code
         ORDER BY rm.ipca_mensal_pct DESC
-    ) AS rank_mensal_rm
+    ) AS rank_mensal_rm,
+    CAST(
+        NTILE(4) OVER (
+            PARTITION BY rm.rm_code, rm.category_code
+            ORDER BY rm.ipca_mensal_pct DESC, rm.competence_month DESC
+        ) AS INTEGER
+    ) AS monthly_inflation_quartile,
+    ROUND(
+        PERCENT_RANK() OVER (
+            PARTITION BY rm.rm_code, rm.category_code
+            ORDER BY rm.ipca_mensal_pct ASC
+        ),
+        4
+    ) AS monthly_inflation_percent_rank
 FROM rm_accum AS rm
 INNER JOIN br_accum AS br
     ON rm.competence_month = br.competence_month

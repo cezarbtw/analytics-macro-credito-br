@@ -122,3 +122,30 @@ def test_sql_ols_lags_reconcile_with_python_scipy() -> None:
 
     assert len(anomalies) == len(macro)
     assert int(anomalies["is_any_anomaly"].sum()) >= 5
+
+
+def test_inflation_hierarchy_grouping_sets_and_quartiles() -> None:
+    con = duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    try:
+        hierarchy = con.execute(
+            "SELECT * FROM gold.mart_inflation_hierarchy_rollup ORDER BY hierarchy_id"
+        ).fetchdf()
+        monthly_q = con.execute(
+            """
+            SELECT
+                MIN(monthly_inflation_quartile) AS min_q,
+                MAX(monthly_inflation_quartile) AS max_q,
+                MIN(monthly_inflation_percent_rank) AS min_pr,
+                MAX(monthly_inflation_percent_rank) AS max_pr
+            FROM gold.fct_regional_inflation_monthly
+            """
+        ).fetchone()
+    finally:
+        con.close()
+
+    levels = set(hierarchy["aggregation_level"].unique())
+    assert levels == {"RM", "Macrorregiao", "Brasil (Media RMs)", "Total Geral"}
+    sums_by_level = hierarchy.groupby("aggregation_level")["series_count"].sum().to_dict()
+    assert all(val == 40 for val in sums_by_level.values())
+    assert set(hierarchy["inflation_quartile"].unique()).issubset({1, 2, 3, 4})
+    assert monthly_q == (1, 4, 0.0, 1.0)
